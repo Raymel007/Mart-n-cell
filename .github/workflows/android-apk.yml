@@ -9,35 +9,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar proyecto
+      - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar Node.js
+      - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Instalar Java
+      - name: Preparar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
+      - name: Descomprimir proyecto
+        run: unzip -q Martin_Cell_Compilacion_Nube.zip
+
       - name: Instalar dependencias
+        working-directory: martin_apk_source
         run: npm install
 
-      - name: Crear proyecto Android
+      - name: Crear plataforma Android
+        working-directory: martin_apk_source
         run: npx cap add android
 
       - name: Sincronizar aplicación
+        working-directory: martin_apk_source
         run: npx cap sync android
 
       - name: Generar APK
-        working-directory: android
-        run: ./gradlew assembleDebug
+        working-directory: martin_apk_source/android
+        run: chmod +x gradlew && ./gradlew assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: MartinCell-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: martin_apk_source/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
