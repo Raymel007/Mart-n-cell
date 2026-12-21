@@ -1,75 +1,10 @@
 
-name: Build Martin Cell APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
-
-      - name: Verificar archivos
-        run: |
-          ls -lah
-          find . -maxdepth 2 -type f
-
-      - name: Preparar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Preparar Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
       - name: Descomprimir proyecto
         run: |
-          ZIP=$(find . -maxdepth 2 -iname "Martin_Cell_Compilacion_Nube.zip" -print -quit)
+          ZIP=$(find . -maxdepth 2 -type f -name "Martin_Cell_Compilacion_Nube*.zip" | head -1)
           if [ -z "$ZIP" ]; then
-            echo "ERROR: No se encontró el archivo ZIP"
+            echo "No se encontró el archivo ZIP"
             exit 1
           fi
+          echo "Archivo encontrado: $ZIP"
           unzip -o "$ZIP" -d extracted
-          find extracted -maxdepth 3 -type f | head -100
-
-      - name: Localizar proyecto
-        run: |
-          PROJECT=$(find extracted -name package.json -printf '%h\n' | head -1)
-          if [ -z "$PROJECT" ]; then
-            echo "ERROR: No se encontró package.json"
-            exit 1
-          fi
-          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
-
-      - name: Instalar dependencias
-        run: npm install --prefix "$PROJECT"
-
-      - name: Crear plataforma Android
-        working-directory: .
-        run: |
-          cd "$PROJECT"
-          npx cap add android
-
-      - name: Sincronizar aplicación
-        run: |
-          cd "$PROJECT"
-          npx cap sync android
-
-      - name: Generar APK
-        run: |
-          cd "$PROJECT/android"
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Guardar APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MartinCell-APK
-          path: extracted/**/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
