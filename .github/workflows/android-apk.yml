@@ -1,10 +1,84 @@
 
-      - name: Descomprimir proyecto
+
+name: Build Martin Cell APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar herramientas
         run: |
-          ZIP=$(find . -maxdepth 2 -type f -name "Martin_Cell_Compilacion_Nube*.zip" | head -1)
+          npm install -g @capacitor/cli@7
+
+      - name: Descomprimir archivos
+        run: |
+          ZIP=$(find . -maxdepth 2 -type f -iname "Martin_Cell_Compilacion_Nube*.zip" | head -1)
+
           if [ -z "$ZIP" ]; then
-            echo "No se encontró el archivo ZIP"
+            echo "ERROR: No se encontró el ZIP"
             exit 1
           fi
-          echo "Archivo encontrado: $ZIP"
+
+          mkdir extracted
           unzip -o "$ZIP" -d extracted
+
+      - name: Preparar proyecto Android
+        run: |
+          INDEX=$(find extracted -type f -name index.html | head -1)
+
+          if [ -z "$INDEX" ]; then
+            echo "ERROR: No se encontró index.html"
+            exit 1
+          fi
+
+          WEB_DIR=$(dirname "$INDEX")
+
+          mkdir -p martin_apk_source/www
+          cp -a "$WEB_DIR"/. martin_apk_source/www/
+
+          cd martin_apk_source
+
+          npm init -y
+
+          npm install @capacitor/core@7 @capacitor/android@7
+
+          npm install -D @capacitor/cli@7
+
+          npx cap init "Martin Cell" "com.martincell.app" --web-dir www
+
+          npx cap add android
+
+      - name: Sincronizar aplicación
+        working-directory: martin_apk_source
+        run: npx cap sync android
+
+      - name: Generar APK
+        working-directory: martin_apk_source/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MartinCell-APK
+          path: martin_apk_source/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
