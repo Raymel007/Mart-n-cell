@@ -12,6 +12,11 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
+      - name: Verificar archivos
+        run: |
+          ls -lah
+          find . -maxdepth 2 -type f
+
       - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
@@ -24,27 +29,47 @@ jobs:
           java-version: '21'
 
       - name: Descomprimir proyecto
-        run: unzip -q Martin_Cell_Compilacion_Nube.zip
+        run: |
+          ZIP=$(find . -maxdepth 2 -iname "Martin_Cell_Compilacion_Nube.zip" -print -quit)
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: No se encontró el archivo ZIP"
+            exit 1
+          fi
+          unzip -o "$ZIP" -d extracted
+          find extracted -maxdepth 3 -type f | head -100
+
+      - name: Localizar proyecto
+        run: |
+          PROJECT=$(find extracted -name package.json -printf '%h\n' | head -1)
+          if [ -z "$PROJECT" ]; then
+            echo "ERROR: No se encontró package.json"
+            exit 1
+          fi
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
 
       - name: Instalar dependencias
-        working-directory: martin_apk_source
-        run: npm install
+        run: npm install --prefix "$PROJECT"
 
       - name: Crear plataforma Android
-        working-directory: martin_apk_source
-        run: npx cap add android
+        working-directory: .
+        run: |
+          cd "$PROJECT"
+          npx cap add android
 
       - name: Sincronizar aplicación
-        working-directory: martin_apk_source
-        run: npx cap sync android
+        run: |
+          cd "$PROJECT"
+          npx cap sync android
 
       - name: Generar APK
-        working-directory: martin_apk_source/android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          cd "$PROJECT/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: MartinCell-APK
-          path: martin_apk_source/android/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/**/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
