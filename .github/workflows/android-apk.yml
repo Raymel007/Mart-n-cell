@@ -1,5 +1,4 @@
 
-
 name: Build Martin Cell APK
 
 on:
@@ -30,7 +29,7 @@ jobs:
 
       - name: Descomprimir archivos
         run: |
-          ZIP=$(find . -maxdepth 2 -type f -iname "Martin_Cell_Compilacion_Nube*.zip" | head -1)
+          ZIP=$(find . -maxdepth 2 -type f \( -iname "Martin_Cell_Compilacion_Nube*.zip" -o -iname "Martin_Cell_Diseno_Integrado*.zip" \) | head -1)
 
           if [ -z "$ZIP" ]; then
             echo "ERROR: No se encontró el ZIP"
@@ -57,13 +56,10 @@ jobs:
           cd martin_apk_source
 
           npm init -y
-
           npm install @capacitor/core@7 @capacitor/android@7
-
           npm install -D @capacitor/cli@7
 
           npx cap init "Martin Cell" "com.martincell.app" --web-dir www
-
           npx cap add android
 
       - name: Sincronizar aplicación
